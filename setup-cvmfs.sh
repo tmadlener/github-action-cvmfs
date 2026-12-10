@@ -75,13 +75,15 @@ if [ "$(uname)" == "Linux" ]; then
     id cvmfs
     sudo -u cvmfs id
     ls -ld "${CVMFS_CACHE_BASE}"
-    sudo -u cvmfs test -w "${CVMFS_CACHE_BASE}"
+    sudo -u cvmfs test -w "${CVMFS_CACHE_BASE}" || fail $? "checking that the cvmfs user can write to ${CVMFS_CACHE_BASE}"
     sudo -u cvmfs env CVMFS_CACHE_BASE="${CVMFS_CACHE_BASE}" bash <<'EOF'
 set -euo pipefail
 probe_file="${CVMFS_CACHE_BASE}/.cvmfs-write-probe"
 printf 'probe\n' > "${probe_file}"
 rm -f "${probe_file}"
 EOF
+    ret=$?
+    [ ${ret} -eq 0 ] || fail ${ret} "creating a file in ${CVMFS_CACHE_BASE} as the cvmfs user"
     ls -ld "${CVMFS_CACHE_BASE}"
     sudo find "${CVMFS_CACHE_BASE}" -mindepth 1 -maxdepth 1 | sort || true
     test -r "${CVMFS_CACHE_BASE}"
