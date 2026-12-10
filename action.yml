@@ -385,7 +385,7 @@ runs:
         sudo mkdir -p "${{ steps.resolve-cache-base.outputs.path }}"
         sudo chmod a+rwx "${{ steps.resolve-cache-base.outputs.path }}"
       shell: bash
-    - uses: actions/cache@v5
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       if: ${{ inputs.actions_cache == 'true' && steps.resolve-cache-base.outputs.path != '' && inputs.cvmfs_shared_cache != 'no' }}
       with:
         key: cvmfs-cache-${{ steps.lsb-release.outputs.id-release }}-${{ steps.lsb-release.outputs.arch }}-${{ steps.lsb-release.outputs.cvmfs_action_version }}-${{ github.run_id }}
@@ -394,7 +394,7 @@ runs:
         path: |
           ${{ steps.resolve-cache-base.outputs.path }}/shared/cachedb
           ${{ steps.resolve-cache-base.outputs.path }}/shared/[0-9a-f][0-9a-f]
-    - uses: actions/cache@v5
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       if: ${{ inputs.actions_cache == 'true' && steps.resolve-cache-base.outputs.path != '' && inputs.cvmfs_shared_cache == 'no' }}
       with:
         key: cvmfs-cache-${{ steps.lsb-release.outputs.id-release }}-${{ steps.lsb-release.outputs.arch }}-${{ steps.lsb-release.outputs.cvmfs_action_version }}-${{ github.run_id }}
