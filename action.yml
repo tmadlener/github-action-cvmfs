@@ -16,6 +16,10 @@ inputs:
     description: 'Enable a GitHub Actions cache for persistent CernVM-FS cache contents under cvmfs_cache_base. With the default shared cache, cachedb and object directories live under the shared subdirectory.'
     required: false
     default: 'no'
+  actions_cache_key:
+    description: 'Additional component for the key of the GitHub Actions cache of the CernVM-FS cache (see actions_cache). Jobs that access different content should use different keys, e.g. by including the matrix values. Defaults to the job id.'
+    required: false
+    default: ''
   cvmfs_cache_max_size:
     description: 'Maximum size in MB of the CernVM-FS cache to persist in the GitHub Actions cache. Before saving, the cache is trimmed with cvmfs_talk cleanup. Set to 0 to disable trimming.'
     required: false
@@ -377,6 +381,17 @@ runs:
         ACTION_OWNER=$(basename $(dirname $(dirname "$GITHUB_ACTION_PATH")))
         echo "cvmfs_action_version=${ACTION_OWNER}_${ACTION_NAME}_${ACTION_VERSION}" >> $GITHUB_OUTPUT
       shell: bash
+    - id: cvmfs-cache-key
+      if: ${{ inputs.actions_cache == 'true' }}
+      run: |
+        # The fixed "-run-" separator makes sure that the restore prefix of one
+        # key does not match caches saved with another key that starts with it
+        prefix="cvmfs-cache-${{ steps.lsb-release.outputs.id-release }}-${{ steps.lsb-release.outputs.arch }}-${{ steps.lsb-release.outputs.cvmfs_action_version }}-${CACHE_KEY}-run-"
+        echo "restore-prefix=${prefix}" >> $GITHUB_OUTPUT
+        echo "key=${prefix}${{ github.run_id }}-${{ github.run_attempt }}" >> $GITHUB_OUTPUT
+      shell: bash
+      env:
+        CACHE_KEY: ${{ inputs.actions_cache_key != '' && inputs.actions_cache_key || github.job }}
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         key: cvmfs-apt-cache-${{ steps.lsb-release.outputs.id-release }}-${{ steps.lsb-release.outputs.arch }}-${{ steps.lsb-release.outputs.cvmfs_action_version }}
@@ -390,18 +405,18 @@ runs:
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       if: ${{ inputs.actions_cache == 'true' && steps.resolve-cache-base.outputs.path != '' && inputs.cvmfs_shared_cache != 'no' }}
       with:
-        key: cvmfs-cache-${{ steps.lsb-release.outputs.id-release }}-${{ steps.lsb-release.outputs.arch }}-${{ steps.lsb-release.outputs.cvmfs_action_version }}-${{ github.run_id }}
+        key: ${{ steps.cvmfs-cache-key.outputs.key }}
         restore-keys: |
-          cvmfs-cache-${{ steps.lsb-release.outputs.id-release }}-${{ steps.lsb-release.outputs.arch }}-${{ steps.lsb-release.outputs.cvmfs_action_version }}-
+          ${{ steps.cvmfs-cache-key.outputs.restore-prefix }}
         path: |
           ${{ steps.resolve-cache-base.outputs.path }}/shared/cachedb
           ${{ steps.resolve-cache-base.outputs.path }}/shared/[0-9a-f][0-9a-f]
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       if: ${{ inputs.actions_cache == 'true' && steps.resolve-cache-base.outputs.path != '' && inputs.cvmfs_shared_cache == 'no' }}
       with:
-        key: cvmfs-cache-${{ steps.lsb-release.outputs.id-release }}-${{ steps.lsb-release.outputs.arch }}-${{ steps.lsb-release.outputs.cvmfs_action_version }}-${{ github.run_id }}
+        key: ${{ steps.cvmfs-cache-key.outputs.key }}
         restore-keys: |
-          cvmfs-cache-${{ steps.lsb-release.outputs.id-release }}-${{ steps.lsb-release.outputs.arch }}-${{ steps.lsb-release.outputs.cvmfs_action_version }}-
+          ${{ steps.cvmfs-cache-key.outputs.restore-prefix }}
         path: |
           ${{ steps.resolve-cache-base.outputs.path }}/cachedb
           ${{ steps.resolve-cache-base.outputs.path }}/[0-9a-f][0-9a-f]
