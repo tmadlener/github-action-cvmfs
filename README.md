@@ -22,6 +22,7 @@ By default 	`*.cern.ch, *.egi.eu, *.opensciencegrid.org *.hsf.org` repositories 
 The following parameters are supported:
 - `actions_cache`: Enable a GitHub Actions cache for the persistent contents of `cvmfs_cache_base`. When `cvmfs_cache_base` is not explicitly set, it defaults to `/opt/cvmfs-cache`. With the default shared cache, it caches `shared/cachedb` plus `shared/00`...`shared/ff`; with `cvmfs_shared_cache=no`, it caches `cachedb` plus `00`...`ff` directly under `cvmfs_cache_base`.
 - `actions_cache_key`: Additional component for the key of the GitHub Actions cache used by `actions_cache`. Defaults to the job id. Jobs that access different content (e.g. different matrix entries) should use different keys, since only the first job of a workflow run that saves a cache with a given key succeeds in doing so.
+- `actions_cache_max_size`: Maximum size in MB of the CernVM-FS cache that is persisted by `actions_cache` (default: `4096`). At the end of the job, before the cache is saved, it is trimmed to this size with `cvmfs_talk cleanup`. Set to `0` to disable trimming.
 - `cvmfs_alien_cache`: If set, use an alien cache at the given location.
 - `cvmfs_alt_root_path`: If set to yes, use alternative root catalog path. Only required for fixed catalogs (tag / hash) under the alternative path.
 - `cvmfs_authz_helper`: Full path to an authz helper, overwrites the helper hint in the catalog.
