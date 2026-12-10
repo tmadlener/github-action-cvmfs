@@ -507,6 +507,15 @@ runs:
         CVMFS_UBUNTU_DEB_LOCATION: ${{ inputs.cvmfs_ubuntu_deb_location }}
         CVMFS_MACOS_PKG_LOCATION: ${{ inputs.cvmfs_macos_pkg_location }}
         CVMFS_CONFIG_PACKAGE: ${{ inputs.cvmfs_config_package }}
+    # The cvmfs client creates the cache directories with mode 0700, so that
+    # the post-job save of the actions cache (running as the runner user)
+    # cannot read them. Post-job steps run in reverse order, so registering
+    # this after the actions/cache steps makes it run before the cache is saved
+    - if: ${{ inputs.actions_cache == 'true' && steps.resolve-cache-base.outputs.path != '' }}
+      uses: gacts/run-and-post-run@0af4f1e29c809efef1cc51a443b4fbaa7c260414 # v1.5.0
+      with:
+        post: |
+          sudo chmod -R a+rX "${{ steps.resolve-cache-base.outputs.path }}"
     - if: ${{ inputs.actions_cache == 'true' && steps.resolve-cache-base.outputs.path != '' && inputs.cvmfs_cache_max_size != '0' }}
       run: |
         # Trim the CernVM-FS cache to the configured maximum size
