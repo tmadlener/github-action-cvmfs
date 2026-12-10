@@ -508,23 +508,11 @@ runs:
         CVMFS_MACOS_PKG_LOCATION: ${{ inputs.cvmfs_macos_pkg_location }}
         CVMFS_CONFIG_PACKAGE: ${{ inputs.cvmfs_config_package }}
     # Prepare the CernVM-FS cache for saving it in the actions cache at the end
-    # of the job. Post-job steps run in reverse order, so registering this after
-    # the actions/cache steps makes it run before the cache is saved.
-    # - Trim the cache to the configured maximum size. Accessing the repository
-    #   first (re-)mounts it in case autofs has unmounted it in the meantime.
-    # - The cvmfs client creates the cache directories with mode 0700, so the
-    #   save step (running as the runner user) cannot read them otherwise.
+    # of the job (trimming it and making it readable, see the script). Post-job
+    # steps run in reverse order, so registering this after the actions/cache
+    # steps makes it run before the cache is saved. Note that run-and-post-run
+    # runs every line as a separate command, hence the script.
     - if: ${{ inputs.actions_cache == 'true' && steps.resolve-cache-base.outputs.path != '' }}
       uses: gacts/run-and-post-run@0af4f1e29c809efef1cc51a443b4fbaa7c260414 # v1.5.0
       with:
-        post: |
-          if [ "${{ inputs.actions_cache_max_size }}" != "0" ] && [ -n "${{ inputs.cvmfs_repositories }}" ]; then
-            IFS=',' read -ra REPOS <<< "${{ inputs.cvmfs_repositories }}"
-            for repo in "${REPOS[@]}"; do
-              repo=$(echo "$repo" | xargs)  # trim whitespace
-              ls "/cvmfs/${repo}" > /dev/null 2>&1 || true
-              sudo cvmfs_talk -i "${repo}" cleanup "${{ inputs.actions_cache_max_size }}" || true
-            done
-          fi
-          sudo du -sh "${{ steps.resolve-cache-base.outputs.path }}" || true
-          sudo chmod -R a+rX "${{ steps.resolve-cache-base.outputs.path }}"
+        post: ${{ github.action_path }}/prepare-cache-save.sh "${{ steps.resolve-cache-base.outputs.path }}" "${{ inputs.actions_cache_max_size }}" "${{ inputs.cvmfs_repositories }}"
