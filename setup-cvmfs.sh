@@ -62,9 +62,15 @@ if [ "$(uname)" == "Linux" ]; then
   if [ -n "${CVMFS_CACHE_BASE}" ]; then
     echo "::group::Preparing cvmfs cache base"
     mkdir -p "${CVMFS_CACHE_BASE}"
+    CACHE_DIR="${CVMFS_CACHE_BASE}"
     if [ "${CVMFS_SHARED_CACHE}" != "no" ]; then
-      mkdir -p "${CVMFS_CACHE_BASE}/shared"
+      CACHE_DIR="${CVMFS_CACHE_BASE}/shared"
     fi
+    # The cvmfs client only creates the txn directory (needed for every
+    # download) together with the 00..ff directories, i.e. not if ff already
+    # exists. That is the case for a cache restored from the actions cache,
+    # which does not contain txn, so create it here.
+    mkdir -p "${CACHE_DIR}/txn"
     # Hand a (possibly restored) cache to the cvmfs user. Default ACLs cannot be
     # used to keep it readable for the runner user, since the cvmfs client
     # creates its cache directories with an explicit mode of 0700. Instead the
