@@ -17,6 +17,19 @@ if [ -z "${CACHE_BASE}" ] || [ ! -d "${CACHE_BASE}" ]; then
   exit 0
 fi
 
+# Report the cache contents (before trimming) from a copy of the quota database,
+# since the cvmfs cache manager keeps an exclusive lock on it
+CACHEDB="${CACHE_BASE}/shared/cachedb"
+[ -f "${CACHEDB}" ] || CACHEDB="${CACHE_BASE}/cachedb"
+if [ -f "${CACHEDB}" ]; then
+  REPORT_DB=$(mktemp)
+  if sudo cp "${CACHEDB}" "${REPORT_DB}" && sudo chmod a+r "${REPORT_DB}"; then
+    python3 -I "$(dirname "$0")/cache-report.py" "${REPORT_DB}" "${MAX_SIZE}" \
+      || echo "::warning::github-action-cvmfs: could not create a report of the cache contents"
+  fi
+  sudo rm -f "${REPORT_DB}"
+fi
+
 # Trim the cache to the configured maximum size. Accessing the repository first
 # (re-)mounts it in case autofs has unmounted it in the meantime.
 if [ "${MAX_SIZE}" != "0" ] && [ -n "${REPOSITORIES}" ]; then
