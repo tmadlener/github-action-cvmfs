@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
-# Prepare the CernVM-FS cache for being saved in the GitHub Actions cache.
+# Prepare the CernVM-FS cache for being saved in the GitHub Actions cache:
+# report its contents, trim it, unmount all repositories and make it readable.
 # This runs as a post-job step before the actions/cache post-job step.
 #
 # Usage: prepare-cache-save.sh <cache-base> <max-size-in-MB> <repositories>
@@ -40,6 +41,31 @@ if [ "${MAX_SIZE}" != "0" ] && [ -n "${REPOSITORIES}" ]; then
     echo "Trimming cache of ${repo} to ${MAX_SIZE} MB"
     sudo cvmfs_talk -i "${repo}" cleanup "${MAX_SIZE}" || true
   done
+fi
+
+# Unmount all repositories, so that the cache is consistent and does not
+# change any longer while it is being saved:
+# - no more files are added to the cache
+# - the cache manager writes the quota database (cachedb) when it exits
+# - files evicted by the cleanup are deleted asynchronously by a forked cvmfs2
+#   process, which has to finish first
+# This runs after all post-job steps of later steps, so nothing should need
+# /cvmfs any longer.
+echo "Unmounting all repositories"
+if ! sudo cvmfs_config umount; then
+  echo "::warning::github-action-cvmfs: could not unmount all repositories, the saved cache might be inconsistent"
+  grep " /cvmfs/" /proc/mounts || true
+fi
+WAIT_TIMEOUT=120
+for _ in $(seq 1 ${WAIT_TIMEOUT}); do
+  pgrep -x cvmfs2 > /dev/null || break
+  sleep 1
+done
+if pgrep -x cvmfs2 > /dev/null; then
+  echo "::warning::github-action-cvmfs: cvmfs2 processes are still running after ${WAIT_TIMEOUT} s, the saved cache might be inconsistent"
+  pgrep -a -x cvmfs2 || true
+else
+  echo "All cvmfs2 processes have exited"
 fi
 
 echo "Size of the cache to save:"
